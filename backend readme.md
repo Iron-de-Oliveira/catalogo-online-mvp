@@ -148,3 +148,21 @@ com `npx prisma migrate dev` durante o desenvolvimento ou
 `npx prisma migrate deploy` no ambiente de produção.
 Uma migration seguinte habilita Row Level Security na tabela, sem criar policies
 públicas; as operações continuam restritas às rotas autenticadas do backend.
+
+## Perguntas sobre produtos
+
+Clientes autenticados podem consultar `GET /perguntas/produto/:produtoId` e
+enviar perguntas em `POST /perguntas/produto/:produtoId`. Administradores
+autenticados gerenciam a fila em `GET /admin/perguntas?status=pendentes` (ou
+`respondidas`), respondem em `PATCH /admin/perguntas/:id/resposta` e podem
+repetir uma notificação com `POST /admin/perguntas/:id/notificar`.
+
+A migration `20261128180000_add_product_questions` cria as perguntas e habilita
+RLS sem policies públicas. As operações de leitura e gravação passam pelo
+backend Express, com autenticação obrigatória para enviar perguntas e responder.
+
+Configure no ambiente do backend `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`,
+`SMTP_PASSWORD` e `SMTP_FROM`, além de `FRONTEND_URL` para links aos produtos.
+Use credenciais de SMTP guardadas como secrets no host; não as coloque no
+frontend nem no repositório. Se o envio falhar, a resposta permanece salva e a
+fila administrativa permite tentar enviar a notificação novamente.

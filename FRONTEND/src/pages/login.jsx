@@ -103,6 +103,7 @@ function LoginPage() {
     try {
       const { data } = await api.post("/auth/login", loginCliente);
 
+      localStorage.removeItem("administrador");
       localStorage.setItem("token", data.token);
       localStorage.setItem("usuario", JSON.stringify(data.usuario));
 
@@ -124,6 +125,7 @@ function LoginPage() {
     try {
       const { data } = await api.post("/auth/login-admin", loginAdmin);
 
+      localStorage.removeItem("usuario");
       localStorage.setItem("token", data.token);
       localStorage.setItem("administrador", JSON.stringify(data.administrador));
 
