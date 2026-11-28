@@ -34,6 +34,14 @@ export default function PaginaAdministracao() {
   const [produtoSelecionado, setProdutoSelecionado] = useState(null);
   const [produtoExpandido, setProdutoExpandido] = useState(null);
   const produtoExpandidoRef = useRef(null);
+  const [perguntas, setPerguntas] = useState([]);
+  const [filtroPerguntas, setFiltroPerguntas] = useState("pendentes");
+  const [rascunhosResposta, setRascunhosResposta] = useState({});
+  const [carregandoPerguntas, setCarregandoPerguntas] = useState(false);
+  const [perguntaEmProcessamento, setPerguntaEmProcessamento] = useState(null);
+  const [erroPerguntas, setErroPerguntas] = useState("");
+  const [mensagemPerguntas, setMensagemPerguntas] = useState("");
+  const [requerLoginAdmin, setRequerLoginAdmin] = useState(false);
 
   const [imagem, setImagem] = useState(null);
   const [preview, setPreview] = useState(null);
@@ -92,12 +100,111 @@ export default function PaginaAdministracao() {
     }
   }
 
+  function selecionarCategoria(valor) {
+    setCategoriaFiltro(valor);
+    if (modo === "perguntas") {
+      mudarModo("catalogo");
+    }
+  }
+
   function mudarModo(novoModo) {
     setModo(novoModo);
     setProdutoSelecionado(null);
     setProdutoExpandido(null);
     setMensagem("");
     limparFormulario();
+  }
+
+  async function carregarPerguntas(status = filtroPerguntas) {
+    const token = localStorage.getItem("token");
+    setCarregandoPerguntas(true);
+    setErroPerguntas("");
+    setRequerLoginAdmin(false);
+    try {
+      const { data } = await api.get(`/admin/perguntas?status=${status}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setPerguntas(data);
+    } catch (error) {
+      console.error("Erro ao carregar perguntas dos produtos:", error);
+      registrarErroPerguntas(error, "Não foi possível carregar as perguntas.");
+    } finally {
+      setCarregandoPerguntas(false);
+    }
+  }
+
+  function registrarErroPerguntas(error, mensagemPadrao) {
+    const status = error.response?.status;
+    const requerLogin = status === 401 || status === 403;
+    setRequerLoginAdmin(requerLogin);
+    setErroPerguntas(
+      requerLogin
+        ? "Sua sessão não foi reconhecida como administrador. Entre novamente com a conta administrativa."
+        : error.response?.data?.error || mensagemPadrao
+    );
+  }
+
+  function abrirPerguntas() {
+    mudarModo("perguntas");
+    setFiltroPerguntas("pendentes");
+    carregarPerguntas("pendentes");
+  }
+
+  async function responderPergunta(event, perguntaId) {
+    event.preventDefault();
+    const resposta = rascunhosResposta[perguntaId]?.trim();
+    if (!resposta) return;
+
+    const token = localStorage.getItem("token");
+    setPerguntaEmProcessamento(perguntaId);
+    setErroPerguntas("");
+    setMensagemPerguntas("");
+    setRequerLoginAdmin(false);
+    try {
+      const { data } = await api.patch(
+        `/admin/perguntas/${perguntaId}/resposta`,
+        { resposta },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      setMensagemPerguntas(
+        data.notificacaoEnviada
+          ? "Resposta salva e notificação enviada ao cliente."
+          : "Resposta salva, mas o e-mail não foi enviado. Verifique o SMTP e tente novamente."
+      );
+      setRascunhosResposta((atuais) => ({ ...atuais, [perguntaId]: "" }));
+      await carregarPerguntas(filtroPerguntas);
+    } catch (error) {
+      console.error("Erro ao responder pergunta:", error);
+      registrarErroPerguntas(error, "Não foi possível salvar a resposta.");
+    } finally {
+      setPerguntaEmProcessamento(null);
+    }
+  }
+
+  async function reenviarNotificacao(perguntaId) {
+    const token = localStorage.getItem("token");
+    setPerguntaEmProcessamento(perguntaId);
+    setErroPerguntas("");
+    setMensagemPerguntas("");
+    setRequerLoginAdmin(false);
+    try {
+      const { data } = await api.post(
+        `/admin/perguntas/${perguntaId}/notificar`,
+        {},
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      setMensagemPerguntas(
+        data.notificacaoEnviada
+          ? "Notificação enviada ao cliente."
+          : "Não foi possível enviar o e-mail. Verifique as configurações SMTP."
+      );
+      await carregarPerguntas(filtroPerguntas);
+    } catch (error) {
+      console.error("Erro ao reenviar notificação:", error);
+      registrarErroPerguntas(error, "Não foi possível reenviar a notificação.");
+    } finally {
+      setPerguntaEmProcessamento(null);
+    }
   }
 
   function handleInputChange(e) {
@@ -388,12 +495,19 @@ export default function PaginaAdministracao() {
           {categorias.map((categoria) => (
             <button
               key={categoria.label}
-              onClick={() => setCategoriaFiltro(categoria.value)}
+              onClick={() => selecionarCategoria(categoria.value)}
               className={categoriaFiltro === categoria.value ? "active" : ""}
             >
               {categoria.label}
             </button>
           ))}
+          <button
+            type="button"
+            className={modo === "perguntas" ? "active" : ""}
+            onClick={abrirPerguntas}
+          >
+            Perguntas sobre produtos
+          </button>
         </div>
 
         <button className="admin-exit" onClick={sair}>
@@ -402,7 +516,7 @@ export default function PaginaAdministracao() {
       </aside>
 
       <main className="admin-content">
-        <div className="admin-actions">
+        {modo !== "perguntas" && <div className="admin-actions">
           <button
             className={`action-btn add ${modo === "adicionar" ? "selected" : ""}`}
             onClick={() => mudarModo("adicionar")}
@@ -423,9 +537,156 @@ export default function PaginaAdministracao() {
           >
             Deletar produto
           </button>
-        </div>
+        </div>}
 
         {mensagem && <div className="admin-message">{mensagem}</div>}
+
+        {modo === "perguntas" && (
+          <section className="admin-questions">
+            <header className="admin-questions-header">
+              <div>
+                <h1>Perguntas sobre produtos</h1>
+                <p>Responda às dúvidas dos clientes e acompanhe as notificações por e-mail.</p>
+              </div>
+              <div className="admin-questions-header-actions">
+                <button type="button" onClick={() => mudarModo("catalogo")}>
+                  Voltar ao catálogo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => carregarPerguntas(filtroPerguntas)}
+                  disabled={carregandoPerguntas}
+                >
+                  Atualizar
+                </button>
+              </div>
+            </header>
+
+            <div className="admin-question-filters" role="group" aria-label="Filtrar perguntas">
+              <button
+                type="button"
+                className={filtroPerguntas === "pendentes" ? "active" : ""}
+                aria-pressed={filtroPerguntas === "pendentes"}
+                onClick={() => {
+                  setFiltroPerguntas("pendentes");
+                  carregarPerguntas("pendentes");
+                }}
+              >
+                Aguardando resposta
+              </button>
+              <button
+                type="button"
+                className={filtroPerguntas === "respondidas" ? "active" : ""}
+                aria-pressed={filtroPerguntas === "respondidas"}
+                onClick={() => {
+                  setFiltroPerguntas("respondidas");
+                  carregarPerguntas("respondidas");
+                }}
+              >
+                Respondidas
+              </button>
+            </div>
+
+            {mensagemPerguntas && (
+              <p className="admin-questions-success" role="status">{mensagemPerguntas}</p>
+            )}
+            {erroPerguntas && (
+              <div className="admin-questions-error-block">
+                <p className="admin-questions-error" role="alert">{erroPerguntas}</p>
+                {requerLoginAdmin && (
+                  <button type="button" onClick={sair}>
+                    Entrar novamente
+                  </button>
+                )}
+              </div>
+            )}
+            {carregandoPerguntas ? (
+              <p className="admin-questions-empty">Carregando perguntas...</p>
+            ) : perguntas.length === 0 ? (
+              <p className="admin-questions-empty">
+                {filtroPerguntas === "pendentes"
+                  ? "Não há perguntas aguardando resposta."
+                  : "Ainda não há perguntas respondidas."}
+              </p>
+            ) : (
+              <div className="admin-questions-list">
+                {perguntas.map((item) => (
+                  <article className="admin-question-card" key={item.id}>
+                    <div className="admin-question-meta">
+                      <strong>{item.produto.nome}</strong>
+                      <button
+                        type="button"
+                        onClick={() => window.open(`/produto/${item.produto.id}`, "_blank", "noopener,noreferrer")}
+                      >
+                        Ver produto
+                      </button>
+                    </div>
+                    <p className="admin-question-customer">
+                      {item.usuario.nome} · {item.usuario.email}
+                    </p>
+                    <p className="admin-question-text">{item.pergunta}</p>
+                    <small>
+                      Enviada em {new Date(item.criadaEm).toLocaleString("pt-BR")}
+                    </small>
+
+                    {item.resposta ? (
+                      <div className="admin-question-answer">
+                        <strong>Resposta enviada</strong>
+                        <p>{item.resposta}</p>
+                        <span className={`admin-email-status ${item.statusNotificacao}`}>
+                          E-mail: {item.statusNotificacao}
+                        </span>
+                        {item.erroNotificacao && (
+                          <p className="admin-questions-error">{item.erroNotificacao}</p>
+                        )}
+                        {item.statusNotificacao !== "enviada" && (
+                          <button
+                            type="button"
+                            className="admin-question-retry"
+                            disabled={perguntaEmProcessamento === item.id}
+                            onClick={() => reenviarNotificacao(item.id)}
+                          >
+                            {perguntaEmProcessamento === item.id
+                              ? "Enviando..."
+                              : "Reenviar notificação"}
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <form
+                        className="admin-question-form"
+                        onSubmit={(event) => responderPergunta(event, item.id)}
+                      >
+                        <label htmlFor={`resposta-${item.id}`}>Sua resposta</label>
+                        <textarea
+                          id={`resposta-${item.id}`}
+                          value={rascunhosResposta[item.id] || ""}
+                          maxLength={2000}
+                          minLength={2}
+                          required
+                          onChange={(event) =>
+                            setRascunhosResposta((atuais) => ({
+                              ...atuais,
+                              [item.id]: event.target.value
+                            }))
+                          }
+                        />
+                        <button
+                          type="submit"
+                          disabled={perguntaEmProcessamento === item.id}
+                        >
+                          {perguntaEmProcessamento === item.id
+                            ? "Salvando..."
+                            : "Enviar resposta"}
+                        </button>
+                      </form>
+                    )}
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
 
         {modo === "adicionar" && (
           <form className="admin-form-box" onSubmit={criarProduto}>
@@ -717,20 +978,22 @@ export default function PaginaAdministracao() {
           </div>
         )}
 
-        <section className="admin-products-grid">
-          {produtosFiltrados.map((produto) => (
-            <div
-              className="admin-product-card"
-              key={produto.id}
-              onClick={() => expandirProduto(produto)}
-            >
-              <img
-                src={imagemProdutoUrl(produto.foto)}
-                alt={produto.nome}
-              />
-            </div>
-          ))}
-        </section>
+        {modo !== "perguntas" && (
+          <section className="admin-products-grid">
+            {produtosFiltrados.map((produto) => (
+              <div
+                className="admin-product-card"
+                key={produto.id}
+                onClick={() => expandirProduto(produto)}
+              >
+                <img
+                  src={imagemProdutoUrl(produto.foto)}
+                  alt={produto.nome}
+                />
+              </div>
+            ))}
+          </section>
+        )}
       </main>
     </div>
   );

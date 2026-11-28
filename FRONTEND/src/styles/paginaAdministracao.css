@@ -690,6 +690,240 @@ body {
   }
 }
 
+.admin-questions {
+  width: 100%;
+}
+
+.admin-questions-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.admin-questions-header h1 {
+  color: #00384a;
+  font-family: Georgia, serif;
+  font-size: clamp(24px, 3vw, 32px);
+}
+
+.admin-questions-header p {
+  margin-top: 6px;
+  color: #52636a;
+}
+
+.admin-questions-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-questions-header-actions > button,
+.admin-question-filters button {
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid #00384a;
+  border-radius: 5px;
+  background: #fff;
+  color: #00384a;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.admin-questions-header-actions > button:disabled {
+  opacity: .6;
+  cursor: wait;
+}
+
+.admin-question-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.admin-question-filters button.active {
+  background: #00384a;
+  color: #fff;
+}
+
+.admin-questions-list {
+  display: grid;
+  gap: 14px;
+}
+
+.admin-question-card {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid #d5dfe2;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .08);
+}
+
+.admin-question-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #00384a;
+}
+
+.admin-question-meta button {
+  border: 0;
+  background: transparent;
+  color: #006a91;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.admin-question-customer {
+  margin-top: 8px;
+  color: #52636a;
+  overflow-wrap: anywhere;
+}
+
+.admin-question-card > small {
+  display: block;
+  margin-top: 8px;
+  color: #68777d;
+}
+
+.admin-question-text {
+  margin-top: 14px;
+  color: #17272d;
+  font-size: 17px;
+  font-weight: 600;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.admin-question-form,
+.admin-question-answer {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid #e0e6e8;
+}
+
+.admin-question-form label,
+.admin-question-answer strong {
+  color: #00384a;
+  font-weight: 700;
+}
+
+.admin-question-form textarea {
+  width: 100%;
+  min-height: 90px;
+  padding: 10px;
+  border: 1px solid #bdcbd0;
+  border-radius: 5px;
+  resize: vertical;
+  font: inherit;
+}
+
+.admin-question-form button,
+.admin-question-retry {
+  justify-self: start;
+  min-height: 40px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 5px;
+  background: #00384a;
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.admin-question-form button:disabled,
+.admin-question-retry:disabled {
+  opacity: .6;
+  cursor: wait;
+}
+
+.admin-question-answer > p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.admin-email-status {
+  color: #8a4c00;
+  font-size: 13px;
+  text-transform: capitalize;
+}
+
+.admin-email-status.enviada {
+  color: #187844;
+}
+
+.admin-questions-success,
+.admin-questions-error,
+.admin-questions-empty {
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+
+.admin-questions-success {
+  color: #187844;
+}
+
+.admin-questions-error {
+  color: #a11b31;
+}
+
+.admin-questions-error-block {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-questions-error-block > button {
+  min-height: 38px;
+  padding: 7px 12px;
+  border: 1px solid #a11b31;
+  border-radius: 5px;
+  background: #fff;
+  color: #a11b31;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.admin-questions-empty {
+  padding: 24px;
+  border: 1px dashed #bdcbd0;
+  border-radius: 6px;
+  color: #52636a;
+  text-align: center;
+}
+
+.admin-questions button:focus-visible,
+.admin-question-form textarea:focus-visible {
+  outline: 3px solid #ffbf58;
+  outline-offset: 2px;
+}
+
+@media (max-width: 520px) {
+  .admin-questions-header {
+    flex-direction: column;
+  }
+
+  .admin-questions-header-actions {
+    width: 100%;
+    flex-direction: column;
+  }
+
+  .admin-questions-header-actions > button {
+    width: 100%;
+  }
+
+  .admin-question-card {
+    padding: 14px;
+  }
+}
+
 @media (max-width: 360px) {
   .admin-products-grid {
     grid-template-columns: 1fr;

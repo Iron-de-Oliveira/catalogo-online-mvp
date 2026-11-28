@@ -7,6 +7,7 @@ const produtoController = require('../controllers/ProdutoController')
 const administradorController = require('../controllers/AdministradorController')
 const userController = require('../controllers/UserController')
 const listaDesejosController = require('../controllers/ListaDesejosController')
+const perguntaProdutoController = require('../controllers/PerguntaProdutoController')
 const authRoutes = require('./authRoutes')
 
 const routes = Router()
@@ -30,6 +31,17 @@ routes.use('/auth', authRoutes)
 routes.get('/lista-desejos', auth, clienteAutenticado, listaDesejosController.listar)
 routes.post('/lista-desejos/:produtoId', auth, clienteAutenticado, listaDesejosController.adicionar)
 routes.delete('/lista-desejos/:produtoId', auth, clienteAutenticado, listaDesejosController.remover)
+
+routes.get('/perguntas/produto/:produtoId', perguntaProdutoController.listarPorProduto)
+routes.post(
+  '/perguntas/produto/:produtoId',
+  auth,
+  clienteAutenticado,
+  perguntaProdutoController.criar
+)
+routes.get('/admin/perguntas', auth, admin, perguntaProdutoController.listarParaAdmin)
+routes.patch('/admin/perguntas/:id/resposta', auth, admin, perguntaProdutoController.responder)
+routes.post('/admin/perguntas/:id/notificar', auth, admin, perguntaProdutoController.reenviarNotificacao)
 
 routes.post(
   '/administradores',

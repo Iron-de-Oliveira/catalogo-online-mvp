@@ -28,7 +28,8 @@ model Administrador {
   cpf       String    @unique @db.VarChar(11)
   senha     String    @db.VarChar(255)
 
-  produtos  Produto[]
+  produtos           Produto[]
+  respostasPerguntas PerguntaProduto[]
 
   @@map("administradores")
 }
@@ -47,6 +48,7 @@ model Produto {
   administrador   Administrador @relation(fields: [administradorId], references: [id])
   fotos           ProdutoImagem[]
   favoritos       ProdutoFavorito[]
+  perguntas       PerguntaProduto[]
 
   @@map("produtos")
 }
@@ -80,6 +82,7 @@ model Usuario {
   fotoPerfil  String?  @map("foto_perfil")
   createdAt   DateTime @default(now())
   favoritos   ProdutoFavorito[]
+  perguntas   PerguntaProduto[]
 }
 
 model ProdutoFavorito {
@@ -92,4 +95,24 @@ model ProdutoFavorito {
   @@id([usuarioId, produtoId])
   @@index([produtoId])
   @@map("produtos_favoritos")
+}
+
+model PerguntaProduto {
+  id                Int            @id @default(autoincrement()) @map("id_pergunta")
+  produtoId         Int            @map("id_produto")
+  usuarioId         String         @map("id_usuario")
+  pergunta          String         @db.VarChar(1000)
+  resposta          String?        @db.VarChar(2000)
+  criadaEm          DateTime       @default(now()) @map("criada_em")
+  respondidaEm      DateTime?      @map("respondida_em")
+  respondidaPorId   Int?           @map("respondida_por_id")
+  statusNotificacao String         @default("pendente") @map("status_notificacao") @db.VarChar(20)
+  erroNotificacao   String?        @map("erro_notificacao") @db.VarChar(500)
+  produto           Produto        @relation(fields: [produtoId], references: [id], onDelete: Cascade)
+  usuario           Usuario        @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  respondidaPor     Administrador? @relation(fields: [respondidaPorId], references: [id], onDelete: SetNull)
+
+  @@index([produtoId, criadaEm])
+  @@index([respondidaEm])
+  @@map("perguntas_produtos")
 }

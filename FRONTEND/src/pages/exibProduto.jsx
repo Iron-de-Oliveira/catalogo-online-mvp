@@ -1,5 +1,5 @@
 ﻿import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import api, { imagemProdutoUrl } from "../services/server";
 import CarrosselProduto from "../components/CarrosselProduto";
 import BotaoFavorito from "../components/BotaoFavorito";
@@ -26,6 +26,7 @@ function listarFotos(produto) {
 
 export default function ExibProduto() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { produtosIds, pendentes, alternarFavorito } = useListaDesejos();
 
   const { id } = useParams();
@@ -43,6 +44,23 @@ export default function ExibProduto() {
   const [loading, setLoading] = useState(true);
 
   const [error, setError] = useState("");
+  const [perguntasData, setPerguntasData] = useState({
+    produtoId: null,
+    perguntas: [],
+    erro: "",
+    loading: true,
+  });
+  const [perguntaTexto, setPerguntaTexto] = useState("");
+  const [enviandoPergunta, setEnviandoPergunta] = useState(false);
+  const [mensagemPergunta, setMensagemPergunta] = useState("");
+  const [erroEnvioPergunta, setErroEnvioPergunta] = useState("");
+
+  const perguntasCarregadas = perguntasData.produtoId === Number(id);
+  const perguntas = perguntasCarregadas ? perguntasData.perguntas : [];
+  const carregandoPerguntas = !perguntasCarregadas || perguntasData.loading;
+  const erroCarregarPerguntas = perguntasCarregadas ? perguntasData.erro : "";
+  const ehAdministrador = Boolean(localStorage.getItem("administrador"));
+  const clienteAutenticado = Boolean(localStorage.getItem("token") && !ehAdministrador);
 
   useEffect(() => {
     async function carregarProduto() {
@@ -88,6 +106,36 @@ export default function ExibProduto() {
 
   }, [id]);
 
+  useEffect(() => {
+    let cancelado = false;
+    api.get(`/perguntas/produto/${id}`)
+      .then(({ data }) => {
+        if (!cancelado) {
+          setPerguntasData({
+            produtoId: Number(id),
+            perguntas: data,
+            erro: "",
+            loading: false,
+          });
+        }
+      })
+      .catch((requestError) => {
+        console.error("Erro ao carregar perguntas do produto:", requestError);
+        if (!cancelado) {
+          setPerguntasData({
+            produtoId: Number(id),
+            perguntas: [],
+            erro: "Não foi possível carregar as perguntas deste produto.",
+            loading: false,
+          });
+        }
+      });
+
+    return () => {
+      cancelado = true;
+    };
+  }, [id]);
+
   const precoAtual = useMemo(() => {
     return produto ? Number(produto.preco) : 0;
   }, [produto]);
@@ -112,6 +160,43 @@ export default function ExibProduto() {
     event.preventDefault();
     const termo = termoBusca.trim();
     navigate(termo ? `/busca?q=${encodeURIComponent(termo)}` : "/busca");
+  }
+
+  async function enviarPergunta(event) {
+    event.preventDefault();
+    const token = localStorage.getItem("token");
+    const administrador = localStorage.getItem("administrador");
+
+    if (!token || administrador) {
+      navigate("/login", { state: { from: location } });
+      return;
+    }
+
+    setEnviandoPergunta(true);
+    setMensagemPergunta("");
+    setErroEnvioPergunta("");
+    try {
+      const { data } = await api.post(
+        `/perguntas/produto/${produto.id}`,
+        { pergunta: perguntaTexto },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      setPerguntasData((atual) => ({
+        produtoId: produto.id,
+        perguntas: [data, ...(atual.produtoId === produto.id ? atual.perguntas : [])],
+        erro: "",
+        loading: false,
+      }));
+      setPerguntaTexto("");
+      setMensagemPergunta("Sua pergunta foi enviada.");
+    } catch (requestError) {
+      console.error("Erro ao enviar pergunta:", requestError);
+      setErroEnvioPergunta(
+        requestError.response?.data?.error || "Não foi possível enviar sua pergunta."
+      );
+    } finally {
+      setEnviandoPergunta(false);
+    }
   }
 
   if (loading) {
@@ -344,6 +429,85 @@ export default function ExibProduto() {
       </section>
 
       {/* DIVISOR */}
+
+      <div className="divider"></div>
+
+      <section className="product-questions" aria-labelledby="questions-title">
+        <div className="questions-heading">
+          <h2 id="questions-title">Perguntas sobre este produto</h2>
+          <p>Consulte as dúvidas de outros clientes ou envie sua pergunta.</p>
+        </div>
+
+        <form className="question-form" onSubmit={enviarPergunta}>
+          {clienteAutenticado ? (
+            <>
+              <label htmlFor="product-question">Sua pergunta</label>
+              <textarea
+                id="product-question"
+                value={perguntaTexto}
+                onChange={(event) => setPerguntaTexto(event.target.value)}
+                placeholder="Escreva sua dúvida sobre este produto..."
+                minLength={5}
+                maxLength={1000}
+                required
+                disabled={enviandoPergunta}
+              />
+              <div className="question-form-footer">
+                <small>Sua pergunta ficará visível na página deste produto.</small>
+                <button type="submit" disabled={enviandoPergunta || carregandoPerguntas}>
+                  {enviandoPergunta ? "Enviando..." : "Enviar pergunta"}
+                </button>
+              </div>
+              {mensagemPergunta && <p className="question-success" role="status">{mensagemPergunta}</p>}
+              {erroEnvioPergunta && <p className="question-error" role="alert">{erroEnvioPergunta}</p>}
+            </>
+          ) : (
+            <div className="question-login">
+              <p>
+                {ehAdministrador
+                  ? "Para enviar uma pergunta, entre com uma conta de cliente."
+                  : "Entre ou cadastre-se para perguntar sobre este produto."}
+              </p>
+              <button
+                type="button"
+                onClick={() => navigate("/login", { state: { from: location } })}
+              >
+                {ehAdministrador ? "Entrar como cliente" : "Entrar ou cadastrar"}
+              </button>
+            </div>
+          )}
+        </form>
+
+        <div className="questions-list" aria-live="polite">
+          {carregandoPerguntas ? (
+            <p>Carregando perguntas...</p>
+          ) : erroCarregarPerguntas ? (
+            <p className="question-error" role="alert">{erroCarregarPerguntas}</p>
+          ) : perguntas.length === 0 ? (
+            <p className="questions-empty">Ainda não há perguntas para este produto.</p>
+          ) : (
+            perguntas.map((item) => (
+              <article className="question-item" key={item.id}>
+                <p className="question-author">
+                  {item.usuario.nome} perguntou
+                  <time dateTime={item.criadaEm}>
+                    {new Date(item.criadaEm).toLocaleDateString("pt-BR")}
+                  </time>
+                </p>
+                <p className="question-text">{item.pergunta}</p>
+                {item.resposta ? (
+                  <div className="question-answer">
+                    <strong>Resposta da loja</strong>
+                    <p>{item.resposta}</p>
+                  </div>
+                ) : (
+                  <p className="question-pending">Aguardando resposta da loja</p>
+                )}
+              </article>
+            ))
+          )}
+        </div>
+      </section>
 
       <div className="divider"></div>
 
